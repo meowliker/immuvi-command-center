@@ -14439,7 +14439,7 @@ function oneScaleLaunchDisabledAttrs(task) {
   return ' disabled title="' + escAttr((validation && validation.error) || 'Missing OneScale launch mapping') + '"';
 }
 
-let STATUSES = ['Untested', 'Approved', 'Assigned', 'In Production', 'Ready to Launch', 'Testing', 'Mild Winner', 'Winner', 'Loser', 'Scale', 'Complete'];
+let STATUSES = ['Untested', 'Approved', 'Assigned', 'In Production', 'Review', 'Ready to Launch', 'Testing', 'Mild Winner', 'Winner', 'Loser', 'Scale', 'Complete'];
 const CREATIVE_STRUCTURES = ['UGC', 'Testimonial', 'Demo', 'Tutorial / How-To', 'Story / Narrative', 'Hook + Offer', 'Listicle', 'Static / Photo', 'Comparison', 'Interview', 'Skit / Roleplay', 'AI / Voiceover'];
 const CREATIVE_STRUCTURE_DESC = {
   'UGC': 'Real person, phone-shot, authentic feel',
@@ -14487,6 +14487,7 @@ const STATUS_CLS = {
   'Approved': 'inprog',
   'Assigned': 'inprog',
   'In Production': 'ready',
+  'Review': 'inprog',
   'Ready to Launch': 'test',
   'Testing': 'test',
   'Winner': 'win',
@@ -22055,6 +22056,7 @@ function _apStatusVariant(status) {
   if (s === 'approved')          return { cls:'ap-stat-approved', label:'Approved' };
   if (s === 'assigned')          return { cls:'ap-stat-approved', label:'Assigned' };
   if (s === 'in production')     return { cls:'ap-stat-inprod',   label:'In Production' };
+  if (s === 'review')            return { cls:'ap-stat-approved', label:'Review' };
   if (s === 'ready to launch')   return { cls:'ap-stat-ready',    label:'Ready to Launch' };
   if (s === 'testing')           return { cls:'ap-stat-testing',  label:'Testing' };
   if (s === 'mild winner')       return { cls:'ap-stat-mildwin',  label:'Mild Winner' };
@@ -24364,6 +24366,8 @@ function renderApFilterStrip(allResolved, filtered) {
   html += pill('Funnel', funnelLbl, "toggleApFilter('funnel', event)", f.funnels.length > 0,         'funnel');
   html += pill('Type',   typeLbl,   "toggleApFilter('type', event)",   f.adTypes.length > 0,         'type');
   html += pill('Source', sourceLbl, "toggleApFilter('source', event)", f.sources.length > 0,         'source');
+  html += '<button class="ap-filter-pill" onclick="showApReadyImages()" title="Show Ready to Launch photo and carousel tasks across all dates">' +
+          '<span class="ap-pill-icon">' + icons.type + '</span><span class="val">Ready images</span></button>';
   html += '<button class="ap-anom-chip' + (f.anomaliesOnly ? ' on' : '') + '"' +
           ' onclick="setApAnomaliesOnly(' + (!f.anomaliesOnly) + ')"' +
           ' title="Show only cards with anomalies (tag removed, deleted in CU, adopted, recently re-linked)">' +
@@ -24771,6 +24775,18 @@ function clearApFilters() {
 function setApView(v)                { _apState.view = v; _apSaveState(); renderActionPlan(); }
 function setApHygieneOnly(on)        { _apState.filters.hygieneOnly = !!on; _apSaveState(); renderActionPlan(); }
 function setApAnomaliesOnly(on)      { _apState.filters.anomaliesOnly = !!on; _apSaveState(); renderActionPlan(); }
+
+function showApReadyImages() {
+  // Reuse the standard filters and saved-view state; never infer approval from files.
+  var f = _apState.filters;
+  f.statuses = ['Ready to Launch'];
+  f.adTypes = ['Photo', 'Carousel'];
+  f.datePreset = 'all'; f.dateFrom = null; f.dateTo = null;
+  f.hygieneOnly = false; f.anomaliesOnly = false; f.tileToggles = [];
+  _apState.pulseCustomRange = null;
+  _apState.openFilter = null;
+  _apSaveState(); renderActionPlan();
+}
 
 // Pulse-strip click-to-filter shortcuts. Each tile maps a metric to a
 // concrete filter combo so the table updates AT ONCE — the previous
@@ -31992,7 +32008,7 @@ function parseClickUpProdTask(t) {
 
 function mapClickUpStatus(s) {
   if (!s) return 'Untested';
-  var lower = s.toLowerCase();
+  var lower = s.toLowerCase().trim();
   if (lower === 'winner') return 'Winner';
   // Mild Winner is a real status in ClickUp + local STATUSES list. Without this
   // mapping it falls through to 'Untested', so ClickUp tasks marked "mild winner"
@@ -32003,6 +32019,9 @@ function mapClickUpStatus(s) {
   if (lower === 'testing' || lower === 'in review') return 'Testing';
   if (lower === 'in production' || lower === 'in progress') return 'In Production';
   if (lower === 'ready to launch' || lower === 'ready') return 'Ready to Launch';
+  // Script Bank image delivery can end in Review. Preserve it, not Untested
+  // or Ready to Launch: those represent different points in the workflow.
+  if (lower === 'review') return 'Review';
   if (lower === 'approved') return 'Approved';
   if (lower === 'assigned') return 'Assigned';
   if (lower === 'loser' || lower === 'closed') return 'Loser';

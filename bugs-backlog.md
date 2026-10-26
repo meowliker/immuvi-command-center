@@ -7,6 +7,22 @@ Status legend: 🆕 just-flagged · 📐 plan-locked · 🛠 in-progress · ✅ 
 
 ---
 
+## Script Bank photo completion visibility (2026-10-26)
+
+ClickUp's `review` status must remain `Review`, never silently become `Untested`
+or imply launch approval. Finished photo delivery uses the exact task/list's
+`Ready to Launch` status after final outputs are verified, with readback; failed
+status updates must preserve files and report the handoff failure. Explicit
+editor-review requests remain Review. Publish the producer skill at its own
+advertised update URL, with a source/published parity regression check.
+
+Action Plan's Ready images shortcut reuses existing status/type/date filters.
+It does not promote generated files, create tasks, alter OneScale launch rules,
+restore taxonomy, or bypass product quarantine and dismissed-card safeguards.
+Search, funnel, source and selection filters remain user-controlled. Regression
+coverage: `tests/photo-launch-status.test.mjs` and existing photo visibility,
+product ownership, deletion, refresh-budget and launch tests.
+
 ## Source access and overly strict transcript review (2026-10-23)
 
 Audio review must not require a text-only agent to claim independent human

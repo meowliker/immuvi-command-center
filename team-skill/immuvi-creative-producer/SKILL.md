@@ -612,12 +612,15 @@ The producer's existing inline `urllib`/`curl` paths stay only for fully generic
    - Upload the creative files to the ClickUp task as attachments or through the available Immuvi upload path.
    - Add a concise ClickUp comment with the generated variation notes and links.
    - Update the task status to `Ready to Launch` only after outputs are generated and attached successfully.
+   - This completion status also applies to Codex photo tasks in Script Bank. Do not substitute `Review`, `Untested`, `Approved`, or the list default for `Ready to Launch`. Read the exact task's available statuses, use its existing `ready to launch` value, then re-fetch that same task to confirm the update. If the status is unavailable or the update fails, keep the delivered files and report a status-handoff failure; do not regenerate, create a duplicate task, change list configuration, or report launch-ready completion.
+   - If the user explicitly requested an editor-review stage, preserve that request and report `Review` honestly instead of claiming the task is launch-ready. A Drive link or reference attachment alone is not evidence of completed generation. For Drive delivery, verify every requested final variation exists in the task's canonical output folder before changing status; never use the inspiration folder as completion evidence.
    - If using the Command Center database path, insert or update a `producer_runs` row with `status`, `outputs`, `error`, `task_id`, `product_id`, `instruction`, and `count` as appropriate.
    - If invoked from an existing `producer_runs` row, set `status='running'` when work starts, `status='done'` with output metadata when complete, and `status='failed'` with a useful error if blocked.
 
 7. Verify.
    - Re-fetch the ClickUp task or refresh the Command Center row.
    - Confirm attachments/links exist, the status is `Ready to Launch`, and the local row/producer chip reflects the completed run.
+   - Verify the task id and product identity, not only a matching task name. Do not patch unrelated Immuvi records or change testing/winner/loser statuses during reconciliation. If ClickUp is correct but Immuvi is stale, report the sync discrepancy rather than recreating outputs or silently promoting other Review tasks.
 
 ## Command Center Details
 

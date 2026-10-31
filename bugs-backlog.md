@@ -7,6 +7,19 @@ Status legend: 🆕 just-flagged · 📐 plan-locked · 🛠 in-progress · ✅ 
 
 ---
 
+## Imported product shows zero Action Plan and Production (2026-10-31)
+
+Imported creatives already have read-side Action Plan cards, but navigation
+badges and Production counted only saved manual actions. Use the same resolved
+inventory, including imports and deduplicating linked actions. Count/render
+calls must not promote virtual tasks, heal persisted links, create categories,
+or alter saved filters. Production includes imports independently of Action Plan
+filters; dragging an imported card uses the existing creative status update
+path only after checking the active product and current visible identity.
+Quarantine, deleted-ad and tombstone safeguards remain. Empty master taxonomy
+is not permission to create categories from imported labels.
+Regression coverage: `tests/imported-product-visibility.test.mjs`.
+
 ## Script Bank photo completion visibility (2026-10-26)
 
 ClickUp's `review` status must remain `Review`, never silently become `Untested`

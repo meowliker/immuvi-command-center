@@ -24,6 +24,10 @@ for (const file of ['immuvi-command-center.html','public/immuvi-command-center.h
   test(file+': active taxonomy counts exclude archives without hiding creatives or actions',()=>{
     const els={};
     const c=vm.createContext({ANGLES:[{name:'A'},{name:'Archived',archivedAt:1}],PERSONAS:[{name:'P'},{name:'Old',archivedAt:1}],ADS:[{angle:'A',persona:'P'},{angle:'Archived',persona:'Old'},{angle:'New',persona:'New'}],MANUAL_ACTIONS:[{id:1}],document:{getElementById:id=>els[id]||=( {})},_isBoundaryQuarantinedAd:()=>false,_isBoundaryQuarantinedAction:()=>false,_isBoundaryQuarantinedTaxonomy:()=>false});
+    c.apResolveAllCards=options=>{
+      assert.equal(options.readOnly,true);assert.equal(options.includeAdopted,true);
+      return c.MANUAL_ACTIONS;
+    };
     load(c,'updateTabCounts');c.updateTabCounts();
     assert.equal(els.anglesCount.innerHTML,1);assert.equal(els.personasCount.innerHTML,1);
     assert.equal(els.matrixCount.innerHTML,'1/1');assert.equal(els.creativesCount.innerHTML,3);assert.equal(els.actionsCount.innerHTML,1);

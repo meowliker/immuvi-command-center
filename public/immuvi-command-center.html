@@ -19612,7 +19612,7 @@ function hideLoading() {
 function updateTabCounts() {
   var el;
   var visibleAds = (ADS || []).filter(function(a) { return !_isBoundaryQuarantinedAd(a); });
-  var visibleActions = (MANUAL_ACTIONS || []).filter(function(a) { return !_isBoundaryQuarantinedAction(a); });
+  var visibleActions = apResolveAllCards({ includeAdopted: true, readOnly: true });
   var visibleAngles = (ANGLES || []).filter(function(a) { return a && !a.archivedAt && !_isBoundaryQuarantinedTaxonomy('angle', a.name); });
   var visiblePersonas = (PERSONAS || []).filter(function(p) { return p && !p.archivedAt && !_isBoundaryQuarantinedTaxonomy('persona', p.name); });
   el = document.getElementById('anglesCount');
@@ -23876,7 +23876,7 @@ function renderActionPlan() {
 
   // Update the side tab counter badge.
   var el = document.getElementById('actionsCount');
-  if (el) el.innerHTML = MANUAL_ACTIONS.length;
+  if (el) el.innerHTML = apResolveAllCards({ includeAdopted: true, readOnly: true }).length;
 
   // Refresh bulk toolbar selection state on every render.
   apUpdateBulkToolbarState();
@@ -26450,10 +26450,9 @@ function addRecToplan(recId) {
   toast('Recommendation added to plan', 'ok');
 }
 
-function _productionItemFromManualAction(act) {
-  var resolved = null;
+function _productionItemFromManualAction(act, resolved) {
   try {
-    if (typeof apResolveCard === 'function') resolved = apResolveCard(act);
+    if (!resolved && typeof apResolveCard === 'function') resolved = apResolveCard(act, { readOnly: true });
   } catch (e) { resolved = null; }
   var d = (resolved && resolved.display) || {};
   return {
@@ -26472,11 +26471,11 @@ function _productionItemFromManualAction(act) {
 }
 
 function rebuildProdFromManual() {
-  // Sync PROD array from MANUAL_ACTIONS
+  // Imported ClickUp tasks participate without creating saved Action Plan rows.
   PROD = [];
-  for (var i = 0; i < MANUAL_ACTIONS.length; i++) {
-    var act = MANUAL_ACTIONS[i];
-    var item = _productionItemFromManualAction(act);
+  var cards = apResolveAllCards({ includeAdopted: true, readOnly: true });
+  for (var i = 0; i < cards.length; i++) {
+    var item = _productionItemFromManualAction(cards[i].act, cards[i]);
     var st = item.liveStatus || 'Untested';
     var prodStatus = (st === 'Winner' || st === 'Mild Winner' || st === 'Scale' || st === 'Complete' || st === 'Loser') ? 'complete' :
       (st === 'In Production' || st === 'Ready to Launch' || st === 'Testing') ? 'in progress' : 'to do';
@@ -26505,13 +26504,13 @@ function renderProduction() {
   var progressCount = document.getElementById('prodProgressCount');
   var doneCount = document.getElementById('prodDoneCount');
 
-  // Derive columns directly from MANUAL_ACTIONS
+  // Use the same task inventory as Action Plan, independent of its filters.
   var inQueue = [];    // Untested, Approved
   var inProd = [];     // In Production, Ready to Launch, Testing
   var done = [];       // Winner, Scale, Complete, Loser
-  for (var i = 0; i < MANUAL_ACTIONS.length; i++) {
-    var act = MANUAL_ACTIONS[i];
-    var item = _productionItemFromManualAction(act);
+  var cards = apResolveAllCards({ includeAdopted: true, readOnly: true });
+  for (var i = 0; i < cards.length; i++) {
+    var item = _productionItemFromManualAction(cards[i].act, cards[i]);
     var st = item.liveStatus || 'Untested';
     if (st === 'Winner' || st === 'Scale' || st === 'Complete' || st === 'Loser') {
       done.push(item);
@@ -28159,7 +28158,7 @@ function createFromBuilder() {
 // ============================================================
 
 function handleProdCardDragStart(event, id) {
-  dragState = { type: 'prod', id: id };
+  dragState = { type: 'prod', id: id, productId: activeProductId };
   event.dataTransfer.setData('text/plain', 'prod:' + id);
   event.dataTransfer.effectAllowed = 'move';
   if (event.target && event.target.classList) {
@@ -28190,6 +28189,21 @@ function handleProdDrop(event) {
   // Map kanban column data-status to MANUAL_ACTIONS liveStatus
   var liveStatusMap = { 'to do': 'Untested', 'in progress': 'In Production', 'complete': 'Complete' };
   var newLiveStatus = liveStatusMap[newStatus] || 'Untested';
+
+  if (String(dragState.id).indexOf('va:') === 0) {
+    var adId = dragState.id.slice(3);
+    var productId = dragState.productId;
+    dragState = null;
+    if (productId !== activeProductId || !liveStatusMap[newStatus]) return;
+    var card = apResolveAllCards({ includeAdopted: true, readOnly: true }).find(function(r) {
+      return r._virtual && r.ad && r.ad.id === adId;
+    });
+    if (!card) return;
+    updateCreativeFieldInline(adId, 'status', newLiveStatus);
+    renderActionPlan();
+    renderProduction();
+    return;
+  }
 
   var found = false;
   for (var i = 0; i < MANUAL_ACTIONS.length; i++) {
@@ -33325,8 +33339,10 @@ function _apActionSourceLinkLooksCorrupt(act, ad) {
   return !_apActionAdNamesAgree(act, ad);
 }
 
-function apResolveCard(act) {
+function apResolveCard(act, options) {
   if (!act) return null;
+  var readOnly = !!(options && options.readOnly);
+  if (readOnly) act = Object.assign({}, act);
   // Locate the source AD using all known link fields, in priority order.
   var ad = null;
   var lookupId = act.sourceAdId || act.adId;
@@ -33369,7 +33385,7 @@ function apResolveCard(act) {
     // Mirrors the rewrite the title-based fallback already does at line ~27530.
     // _clickupId is NOT touched (MA already had the right _clickupId — that's
     // what we matched on); see the comment block in the title-fallback below.
-    if (ad && act.sourceAdId !== ad.id) {
+    if (!readOnly && ad && act.sourceAdId !== ad.id) {
       try {
         // 2026-05-20b — Recover provenance from the dead twin's id pattern.
         // Spawn convention is `<parentCuId>-V<n>` (variation) or
@@ -33471,7 +33487,7 @@ function apResolveCard(act) {
       // reappears too. Same logic as _reconcileCellAssignments but scoped to
       // this one AD — quick and idempotent.
       try {
-        if (typeof CELL_CREATIVE_ASSIGNMENTS !== 'undefined') {
+        if (!readOnly && typeof CELL_CREATIVE_ASSIGNMENTS !== 'undefined') {
           Object.keys(CELL_CREATIVE_ASSIGNMENTS).forEach(function (cellKey) {
             var arr = CELL_CREATIVE_ASSIGNMENTS[cellKey] || [];
             for (var ai = 0; ai < arr.length; ai++) {
@@ -33483,6 +33499,10 @@ function apResolveCard(act) {
         }
       } catch (e) {}
     }
+  }
+
+  if (readOnly && ad) {
+    ad = Object.assign({}, ad, { _customFields: Object.assign({}, ad._customFields) });
   }
 
   // Provenance: figure out where the card came from (inspiration / variation /
@@ -33644,7 +33664,7 @@ function apResolveCard(act) {
         }
         if (_srcAd._clickupId && !ad._sourceClickupId) { ad._sourceClickupId = _srcAd._clickupId; _changedSrc = true; }
         if (_srcAd.formatName && !ad._sourceFormatName) { ad._sourceFormatName = _srcAd.formatName; _changedSrc = true; }
-        if (_changedSrc && typeof persistAdMetaDebounced === 'function') {
+        if (!readOnly && _changedSrc && typeof persistAdMetaDebounced === 'function') {
           try { persistAdMetaDebounced(ad); } catch (e) {}
         }
       } else if (source.kind === 'blank') {
@@ -33672,7 +33692,7 @@ function apResolveCard(act) {
       if (_parsed.briefUrl && !ad._sourceInspirationBriefUrl) { ad._sourceInspirationBriefUrl = _parsed.briefUrl; _changed = true; }
       if (_parsed.adUrl    && !ad._sourceInspoAdUrl)         { ad._sourceInspoAdUrl         = _parsed.adUrl;    _changed = true; }
       if (!ad._sourceInspoUrl && (_parsed.briefUrl || _parsed.adUrl)) { ad._sourceInspoUrl = _parsed.briefUrl || _parsed.adUrl; _changed = true; }
-      if (_changed && typeof persistAdMetaDebounced === 'function') {
+      if (!readOnly && _changed && typeof persistAdMetaDebounced === 'function') {
         try { persistAdMetaDebounced(ad); } catch (e) {}
       }
     }
@@ -33833,7 +33853,7 @@ function apComputeAnomalies(card) {
 }
 
 // Resolve every MANUAL_ACTION at once. Used by the v2 renderer + filters.
-function apResolveAllCards() {
+function apResolveAllCards(options) {
   if (typeof MANUAL_ACTIONS === 'undefined' || !Array.isArray(MANUAL_ACTIONS)) return [];
   var out = [];
   // Track AD ids that already have an MA card so the auto-adopt pass below
@@ -33842,7 +33862,7 @@ function apResolveAllCards() {
   for (var i = 0; i < MANUAL_ACTIONS.length; i++) {
     var ma = MANUAL_ACTIONS[i];
     if (_isBoundaryQuarantinedAction(ma)) continue;
-    var r = apResolveCard(ma);
+    var r = apResolveCard(ma, options);
     if (r && r.ad && _isBoundaryQuarantinedAd(r.ad)) continue;
     if (r) {
       out.push(r);
@@ -33869,6 +33889,7 @@ function apResolveAllCards() {
   // Bug 9 + AP-merge invariants: untouched (pure read-side synthesis).
   try {
     var includeAdopted = !_apState || !_apState.filters || _apState.filters.includeAdopted !== false;
+    if (options && typeof options.includeAdopted === 'boolean') includeAdopted = options.includeAdopted;
     if (includeAdopted && typeof ADS !== 'undefined' && Array.isArray(ADS)) {
       for (var ai = 0; ai < ADS.length; ai++) {
         var ad = ADS[ai];
@@ -33876,6 +33897,8 @@ function apResolveAllCards() {
         if (_isBoundaryQuarantinedAd(ad)) continue;
         if (ad.deleted_at || ad.deletedAt) continue;
         if (maCoveredAdIds[ad.id]) continue;
+        if (options && options.readOnly && typeof _isDeletedAdTombstonedNow === 'function' &&
+            _isDeletedAdTombstonedNow({ adid: ad.id, cuid: ad._clickupId || ad.clickupTaskId, title: ad.formatName })) continue;
         // 2026-05-19 — Layer 2 of app-created-heal: if the AD was pushed by
         // THIS app (has `app-created` tag), DON'T synthesize a virtual.
         // Instead materialize a clean MA on the spot via _lazyPromoteVirtual
@@ -33885,7 +33908,7 @@ function apResolveAllCards() {
         // multi-tab race or sync glitch comes back on the next render.
         // Honors feedback_ap_auto_adopt.md invariant #2 (lazy-promote is the
         // only path that turns a virtual into an MA).
-        if (Array.isArray(ad._tags) && ad._tags.indexOf('app-created') !== -1 &&
+        if (!(options && options.readOnly) && Array.isArray(ad._tags) && ad._tags.indexOf('app-created') !== -1 &&
             typeof _lazyPromoteVirtual === 'function') {
           if (typeof _isDeletedAdTombstonedNow === 'function' &&
               _isDeletedAdTombstonedNow({ adid: ad.id, cuid: ad._clickupId || ad.clickupTaskId, title: ad.formatName })) {
@@ -33930,7 +33953,7 @@ function apResolveAllCards() {
           liveStatus: ad.status || 'Untested'
         };
         _oneScaleEnsureLaunchTaskFields(synAct, ad, synAct.title);
-        var rv = apResolveCard(synAct);
+        var rv = apResolveCard(synAct, options);
         if (rv) {
           rv._virtual = true;
           out.push(rv);

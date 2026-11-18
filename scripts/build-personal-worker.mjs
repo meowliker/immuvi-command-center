@@ -63,7 +63,8 @@ No Brief: brief={}, markdown="", no scripts and no ClickUp calls. Preserve old
 briefs: the server will merge only allowed classification fields.
 For text sources, hash the exact complete original body as UTF-8, set
 metadata.text_evidence={source_url,title,body,retrieved_at,retrieval_method},
-media_kind=text,photo_video=Text,production_style=Text Post,frames_extracted=0,
+media_kind=text,photo_video=Text,production_style=Text Post (Reddit) or Written Script
+(Google Docs),frames_extracted=0,
 duration_seconds=0,caption_timeline=[],voice_over="No voice over",voice_over_timeline=[].
 Facebook: metadata.ad_id must equal the exact ID in job.source_url and evidence
 must come from that ad, not a similarly named ad. Images/carousels must agree

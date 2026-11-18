@@ -2,8 +2,8 @@
   "contract": "personal-artifact-v1",
   "files": {
     "worker.py": "48637aeb4046f309335657433fc176d0c2b95a5c2edce876e0db67de54349c1d",
-    "GUIDE.md": "e1a671a4e6158f826bffc001518c6296ba046a7621b790173fb5d17856aec767",
-    "fb_ad_classifier.py": "c6666a33476b3825310c68bca5e95a9a86de33de7b9e5a239ef5226f539942ee",
+    "GUIDE.md": "413fc8d8b9382bbbcef299caf8f1423d4ef31caf100ffb99065633c7c8d3dcdc",
+    "fb_ad_classifier.py": "d323711c7d0c2b8a78097657101bbb5168f3512112176c985726132ca0f02d3f",
     "requirements.txt": "cca648b415b21debaf9c0899be64e60e5d335c32042c8c806123ad0f82a8353a"
   }
 }

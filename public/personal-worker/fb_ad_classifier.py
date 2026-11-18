@@ -37,6 +37,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from html.parser import HTMLParser
+from datetime import datetime, timezone
 
 # ── Config ──────────────────────────────────────────────────────────────────
 FRAMES_PER_VIDEO = 8          # max frames to extract
@@ -50,6 +51,44 @@ USER_AGENT = (
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
+def fetch_google_document_text(source_url):
+    """Read a public, exact Google Doc as text; never fall back to media or cookies."""
+    import requests
+    source = urllib.parse.urlparse(source_url)
+    match = re.fullmatch(r"/document/d/([A-Za-z0-9_-]+)(?:/(?:edit|view|preview|export))?/?", source.path)
+    if (source.scheme != "https" or source.hostname != "docs.google.com"
+            or source.username or source.password or source.port not in (None, 443) or not match):
+        raise ValueError("Expected an exact Google Docs document URL")
+    params = {"format": "txt"}
+    # Preserve a selected tab rather than silently reading the first tab.
+    query = urllib.parse.parse_qs(source.query)
+    fragment = urllib.parse.parse_qs(source.fragment)
+    tabs = query.get("tab") or fragment.get("tab")
+    if tabs:
+        if len(tabs) != 1 or not re.fullmatch(r"[A-Za-z0-9_.-]+", tabs[0]):
+            raise ValueError("Invalid Google Docs tab selection")
+        params["tab"] = tabs[0]
+    with requests.get(f"https://docs.google.com/document/d/{match[1]}/export",
+                      params=params, timeout=(10, 45), stream=True) as response:
+        response.raise_for_status()
+        if response.headers.get("Content-Type", "").split(";")[0].strip().lower() != "text/plain":
+            raise ValueError("TEXT_SOURCE_UNAVAILABLE: Google Doc did not return a text export")
+        chunks, size = [], 0
+        for chunk in response.iter_content(65536):
+            size += len(chunk)
+            if size > 2_000_000:
+                raise ValueError("TEXT_SOURCE_UNAVAILABLE: document exceeds the 2 MB text limit")
+            chunks.append(chunk)
+    body = b"".join(chunks).decode("utf-8-sig").replace("\r\n", "\n").strip()
+    if len(body) < 40 or re.match(r"(?is)\s*(?:<!doctype html|<html\b)", body):
+        raise ValueError("TEXT_SOURCE_UNAVAILABLE: no complete document text")
+    return {"source_url": source_url, "document_id": match[1],
+            "title": body.splitlines()[0].strip(), "body": body,
+            "body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "retrieval_method": "google_docs_export"}
+
+
 def google_ad_identity(url):
     source = urllib.parse.urlparse(url)
     match = re.fullmatch(r"/advertiser/(AR\d+)/creative/(CR\d+)/?", source.path)

@@ -1,4 +1,5 @@
 import {fromMarkdown} from 'mdast-util-from-markdown';
+import {createHash} from 'node:crypto';
 import {gfmFromMarkdown} from 'mdast-util-gfm';
 import {gfm} from 'micromark-extension-gfm';
 
@@ -93,9 +94,15 @@ export function validatePersonalResult(raw, context, now=new Date().toISOString(
   if (c.media_kind==='text') {
     if (m.text_evidence?.source_url!==context.source_url || !m.text_evidence?.title ||
       typeof m.text_evidence?.body!=='string' || m.text_evidence.body.length<40 || raw.frames_extracted!==0) reject('The complete original text is required');
-    if(!/(^|\.)reddit\.com$/.test(source.hostname)||!source.pathname.includes('/comments/')||
-      !['public_http','web_reader'].includes(m.text_evidence.retrieval_method)||!Number.isFinite(Date.parse(m.text_evidence.retrieved_at))||
-      c.production_style!=='Text Post'||c.voice_over!=='No voice over'||c.voice_over_timeline.length||m.caption_timeline.length||raw.duration_seconds!==0) reject('Text evidence must not invent media or narration');
+    const doc=source.protocol==='https:' && source.hostname==='docs.google.com' && !source.username && !source.password && !source.port &&
+      source.pathname.match(/^\/document\/d\/([A-Za-z0-9_-]+)(?:\/(?:edit|view|preview|export))?\/?$/);
+    const reddit=/(^|\.)reddit\.com$/.test(source.hostname)&&source.pathname.includes('/comments/');
+    const methods=doc?['google_docs_export']:['public_http','web_reader'];
+    if ((!doc&&!reddit)||!methods.includes(m.text_evidence.retrieval_method)||!Number.isFinite(Date.parse(m.text_evidence.retrieved_at))||
+      c.production_style!==(doc?'Written Script':'Text Post')||c.voice_over!=='No voice over'||c.voice_over_timeline.length||m.caption_timeline.length||raw.duration_seconds!==0) reject('Text evidence must not invent media or narration');
+    if(doc && (m.text_evidence.document_id!==doc[1] ||
+      m.text_evidence.body_sha256!==createHash('sha256').update(m.text_evidence.body,'utf8').digest('hex') ||
+      m.media_sha256!==m.text_evidence.body_sha256 || m.body_text!==m.text_evidence.body || m.caption_transcript)) reject('Document identity, body or checksum mismatch');
   }
   if (context.selection) {
     if (!m.drive_media_selection || Object.keys(context.selection).some(key=>m.drive_media_selection[key]!==context.selection[key]) ||

@@ -3001,3 +3001,15 @@ action whose source creative and ClickUp identities both match exactly, use
 the creative's current taxonomy instead of a stale action snapshot. Preserve
 parent-task and uncertain-link behavior. See
 `docs/repairs/2026-10-22-used-persona-visibility.md` for scope and verification.
+
+# 2026-11-18: Google Docs Scripts Rejected As Missing Video
+
+Google Docs written-script inspirations now use a separate text-evidence path
+on shared and personal workers. Exact document identity, full exported body,
+checksum and retrieval provenance are validated. Draft voiceover, visual notes
+and proposed timings are not treated as recorded audio or observed footage.
+No Brief, source/product boundaries, existing-brief reuse and inspiration-local
+taxonomy remain authoritative. Inaccessible documents still require access;
+never invent evidence or treat a sign-in page as an ad. Existing media and
+Reddit paths remain unchanged. Regression tests cover both worker verifiers,
+export failures, identity mismatches and full-brief requirements.

@@ -883,6 +883,8 @@ def _codex_service_unavailable(output: str) -> bool:
         "selected model is at capacity",
         "exceeded retry limit, last status: 429",
         "unexpected status 503 service unavailable",
+        "you've hit your usage limit",
+        "you’ve hit your usage limit",
     ))
 
 

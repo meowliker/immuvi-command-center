@@ -20,6 +20,8 @@ class ProviderOutageTests(unittest.TestCase):
     def test_only_recognized_codex_service_failures_are_deferred(self):
         for message in ['Selected model is at capacity',
                         'ERROR: exceeded retry limit, last status: 429 Too Many Requests',
+                        "ERROR: You've hit your usage limit. Try again later.",
+                        'ERROR: You’ve hit your usage limit. Try again later.',
                         'unexpected status 503 Service Unavailable']:
             self.assertTrue(module._codex_service_unavailable('codex exit 1: '+message))
         for message in ['TikTok HTTP 429', 'source HTTP 503', 'codex exit 1: missing fields',
@@ -54,6 +56,19 @@ class ProviderOutageTests(unittest.TestCase):
         worker.mark_provider_outage.assert_called_once_with(job,worker.run_skill_on_job.return_value['error'])
         worker.mark_failure.assert_not_called();worker.increment_failed.assert_not_called()
         self.assertEqual(worker._claude_cooldown_until,1000+module.CLASSIFY_RATE_LIMIT_COOLDOWN_SECONDS)
+
+    def test_codex_usage_limit_does_not_spend_content_attempt(self):
+        worker=module.Worker.__new__(module.Worker);worker.sb=Mock()
+        worker.sb.select.return_value=[{'id':'T-INS-218','url':'https://source'}]
+        worker.mark_classifying=Mock();worker._verify_inspirations_row=Mock(return_value=(False,'not saved'))
+        error='codex exit 1: ERROR: You’ve hit your usage limit. Try again later.'
+        worker.run_skill_on_job=Mock(return_value={'success':False,'error':error})
+        worker.mark_provider_outage=Mock();worker.mark_failure=Mock();worker.increment_failed=Mock()
+        with patch.object(module,'log'):
+            worker._execute_classify_job({'id':'q','ins_id':'T-INS-218','product_id':'p','url':'https://source','attempts':3})
+        worker.mark_provider_outage.assert_called_once()
+        worker.mark_failure.assert_not_called()
+        worker.increment_failed.assert_not_called()
 
 
 if __name__=='__main__':
